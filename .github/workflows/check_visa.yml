@@ -1,0 +1,61 @@
+name: Visa Status Check
+
+# WORKFLOW DISABLED - Remove the comment below to enable
+# on:
+#   schedule:
+#     - cron: '*/10 * * * *'  # Run every 10 minutes
+#   workflow_dispatch:  # Allow manual trigger
+
+# To enable this workflow:
+# 1. Remove the '#' from the 'on:' section above
+# 2. Configure your secrets in GitHub (PUSHOVER_TOKEN, PUSHOVER_USER)
+# 3. Update form data in test_updated.py with your visa details
+# 4. Commit and push to GitHub
+
+on:
+  workflow_dispatch:  # Manual trigger only (scheduled runs disabled)
+
+permissions:
+  contents: write  # Allow the workflow to push changes
+
+jobs:
+  check-visa-status:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install Chrome
+      run: |
+        wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
+        sudo sh -c 'echo "deb http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google.list'
+        sudo apt-get update
+        sudo apt-get install -y google-chrome-stable
+    
+    - name: Install Tesseract
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y tesseract-ocr
+    
+    - name: Install Python dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+    
+    - name: Run visa status check
+      env:
+        PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+        PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+      run: python check_visa_status.py
+    
+    - name: Commit and push if there are changes
+      run: |
+        git config --global user.name 'GitHub Action'
+        git config --global user.email 'action@github.com'
+        git add visa_status.txt
+        git diff --quiet && git diff --staged --quiet || (git commit -m "Update visa status" && git push)
